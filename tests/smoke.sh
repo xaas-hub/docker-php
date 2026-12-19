@@ -238,10 +238,33 @@ PHP
 	grep -q 'staging|false|.user-staging.ini' <<<"$response" || fail "FPM worker environment: ${response}"
 	pass "FPM workers see APP_ENV but not MSMTP_PASSWORD"
 
+	# A fresh container always warns about its uptime. pm.max_children is only
+	# there if the status page answered.
+	check_status=0
+	check="$(docker exec "$cid" docker-php-check --json)" || check_status=$?
+	expect "docker-php-check exit status on a fresh container" 1 "$check_status"
+	# shellcheck disable=SC2016 # expanded in the container
+	expect "docker-php-check reads OPcache and the status page" "128|3" \
+		"$(docker exec -i "$cid" php -r '
+			$check = json_decode(stream_get_contents(STDIN), true);
+			foreach ($check["suggestions"] as $suggestion) {
+				$current[$suggestion["directive"]] = $suggestion["current"];
+			}
+			echo $current["opcache.memory_consumption"], "|", $current["pm.max_children"];
+		' <<<"$check")"
+
 	cid="$(docker run -d --user 4321:4321 "$image")"
 	containers+=("$cid")
 	wait_healthy "$cid"
 	pass "rootless FPM"
+
+	check_status=0
+	docker exec "$cid" docker-php-check >/dev/null || check_status=$?
+	[ "$check_status" -le 1 ] || fail "rootless docker-php-check: exit status ${check_status}"
+	pass "rootless docker-php-check"
+	;;
+cli*)
+	expect_failure "docker-php-check needs PHP-FPM" -- docker-php-check
 	;;
 esac
 

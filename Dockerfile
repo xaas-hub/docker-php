@@ -178,11 +178,17 @@ FROM base AS fpm-base
 #
 # The runtime pool file is included last, after zz-docker.conf. A missing match
 # is only a warning for FPM.
+#
+# The status page, read by docker-php-check, answers on the pool's own address
+# like the ping page: pm.status_listen would not take it off there. Hence a
+# path that web server configurations do not forward out of habit, as they do
+# with /status.
 RUN printf '\ninclude=/run/docker-php/fpm.d/*.conf\n' >>"${PHP_INI_DIR%/php}/php-fpm.conf" \
     && printf '%s\n' \
         '[www]' \
         'ping.path = /ping' \
         'access.suppress_path[] = /ping' \
+        'pm.status_path = /docker-php-status' \
         >"${PHP_INI_DIR%/php}/php-fpm.d/zzz-docker-php.conf"
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
