@@ -273,6 +273,13 @@ if ($opcache === false) {
     $usedKeys = (int) $stats['num_cached_keys'];
     $maxKeys = (int) $stats['max_cached_keys'];
     $internedTotal = (int) ($interned['buffer_size'] ?? 0);
+    // The setting, in bytes. Up to PHP 8.0 the hash table of the strings is
+    // carved out of it and left out of buffer_size; from 8.1 buffer_size is the
+    // whole setting and used_memory counts the table too.
+    $internedSetting = (int) ini_get('opcache.interned_strings_buffer') * MB;
+    if ($internedSetting === 0) {
+        $internedSetting = $internedTotal;
+    }
     $internedUsed = (int) ($interned['used_memory'] ?? 0);
     $opcacheShm = (int) ($memory['used_memory'] + $memory['free_memory'] + $memory['wasted_memory']);
     $opcacheUptime = time() - (int) $stats['start_time'];
@@ -309,19 +316,23 @@ if ($opcache === false) {
     $suggestion['suggested'] = $suggestion['action'] === 'keep' ? $suggestion['current'] : $recKeys;
     $suggestions[] = $suggestion;
 
-    // In MB, at least 8.
-    $recInterned = max(8, roundUp($internedUsed * MEMORY_HEADROOM / MB, 8));
+    // In MB, at least 8. When the table is left out of the buffer, it takes up
+    // to a quarter of the setting, exactly that for a power of two: size for
+    // that case, so the suggestion does not depend on the current setting.
+    $internedShare = $internedTotal < $internedSetting ? 0.75 : 1;
+    $recInterned = max(8, roundUp($internedUsed * MEMORY_HEADROOM / $internedShare / MB, 8));
     $suggestions[] = suggestion(
         'opcache.interned_strings_buffer',
         'PHP_INI_OPCACHE__INTERNED_STRINGS_BUFFER',
-        (int) round($internedTotal / MB),
+        (int) round($internedSetting / MB),
         $recInterned,
-        'used ' . mb($internedUsed) . ' of ' . mb($internedTotal),
+        'used ' . mb($internedUsed) . ' of ' . mb($internedTotal)
+            . ($internedTotal < $internedSetting ? ' usable (setting ' . mb($internedSetting) . ')' : ''),
     );
 
     // In MB, at least 128. The used memory includes the whole interned strings
     // buffer: swap its current size for the suggested one.
-    $usedWithoutInterned = max(0, (int) $memory['used_memory'] - $internedTotal);
+    $usedWithoutInterned = max(0, (int) $memory['used_memory'] - $internedSetting);
     $recMemory = max(128, roundUp($usedWithoutInterned * MEMORY_HEADROOM / MB + $recInterned, 32));
     $suggestions[] = suggestion(
         'opcache.memory_consumption',
@@ -362,6 +373,7 @@ if ($opcache === false) {
         'memory_wasted' => (int) $memory['wasted_memory'],
         'interned_used' => $internedUsed,
         'interned_size' => $internedTotal,
+        'interned_setting' => $internedSetting,
     ];
 }
 
