@@ -460,11 +460,16 @@ if (!is_array($status) || !isset($status['max children reached'])) {
             $maxActive < $maxChildren / 2 => max(2, (int) ceil($maxActive * 1.5)),
             default => $maxChildren,
         };
-        // Requests waited while some workers were still free: FPM was slow
-        // to spawn them, and a higher pm.max_children would not help.
+        // Requests waited while some workers were still free: a higher
+        // pm.max_children would not help. With dynamic or ondemand FPM was
+        // slow to spawn them; each mode has its own knobs.
         if ($maxQueue > 0 && !$saturated) {
             $warnings[] = "requests waited in the listen queue (max {$maxQueue}) with free workers left (max active {$maxActive} of {$maxChildren}): "
-                . 'raise FPM_POOL_PM__START_SERVERS and FPM_POOL_PM__MIN_SPARE_SERVERS, or set FPM_POOL_PM=static.';
+                . match ($pm) {
+                    'dynamic' => 'raise FPM_POOL_PM__START_SERVERS and FPM_POOL_PM__MIN_SPARE_SERVERS, or set FPM_POOL_PM=static.',
+                    'ondemand' => 'raise FPM_POOL_PM__PROCESS_IDLE_TIMEOUT, or set FPM_POOL_PM=dynamic or static.',
+                    default => 'a higher pm.max_children would not help.',
+                };
         }
         $suggestions[] = suggestion(
             'pm.max_children',
