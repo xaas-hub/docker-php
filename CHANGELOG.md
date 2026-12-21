@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0](https://github.com/xaas-hub/docker-php/compare/v0.7.3...v0.8.0) (2026-12-21)
+
+### Features
+
+* add rsync to the image ([3f47417](https://github.com/xaas-hub/docker-php/commit/3f47417d4673180c468ae7629eb64c1448c2736a))
+
 ## [0.7.3](https://github.com/xaas-hub/docker-php/compare/v0.7.2...v0.7.3) (2026-12-20)
 
 ### Bug Fixes
