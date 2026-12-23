@@ -29,7 +29,10 @@ ARG TARGETARCH
 # Enabled in every container.
 ARG PHP_EXTENSIONS_CORE="bcmath exif gd intl mysqli opcache pdo_mysql zip"
 # Compiled in, enabled through PHP_EXTENSIONS at container start.
-ARG PHP_EXTENSIONS_OPTIONAL="apcu bz2 calendar ftp gettext gmp igbinary imagick ldap maxminddb memcached msgpack pcntl pdo_pgsql pgsql redis soap sockets tidy xsl"
+# redis has a version constraint because without one the installer reads PECL's
+# stable.txt, which can lag behind the release pecl downloads: the answers to
+# the configure prompts then no longer match.
+ARG PHP_EXTENSIONS_OPTIONAL="apcu bz2 calendar ftp gettext gmp igbinary imagick ldap maxminddb memcached msgpack pcntl pdo_pgsql pgsql redis-^6@stable soap sockets tidy xsl"
 
 # https://github.com/aptible/supercronic/releases
 ARG SUPERCRONIC_VERSION=0.2.51
@@ -95,7 +98,7 @@ COPY --from=ipe /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions ${PHP_EXTENSIONS_CORE} ${PHP_EXTENSIONS_OPTIONAL} \
     && mkdir -p "${PHP_INI_DIR}/available" \
     && for ext in ${PHP_EXTENSIONS_OPTIONAL}; do \
-        ini=("${PHP_INI_DIR}"/conf.d/*-php-ext-"${ext}".ini); \
+        ini=("${PHP_INI_DIR}"/conf.d/*-php-ext-"${ext%%-*}".ini); \
         test -f "${ini[0]}" || { echo "no ini file for ${ext}" >&2; exit 1; }; \
         mv "${ini[0]}" "${PHP_INI_DIR}/available/"; \
     done
