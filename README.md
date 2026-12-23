@@ -406,8 +406,10 @@ publishes all images with their `-v` tags and refreshes the rolling ones.
 Rolling tags only ever carry released code. Every day the official base
 images are checked: the images whose base moved are rebuilt from the latest
 release, tested and republished. Once a week everything is rebuilt anyway,
-for Composer, install-php-extensions and the PECL extensions. Each
-architecture builds on a native runner, then the two are joined into one tag.
+for Composer and install-php-extensions. New PECL releases come along only
+when one of those two, or the base image, changed: otherwise the compiled
+extensions usually come from the build cache. Each architecture builds on a
+native runner, then the two are joined into one tag.
 
 ## Contributing
 
